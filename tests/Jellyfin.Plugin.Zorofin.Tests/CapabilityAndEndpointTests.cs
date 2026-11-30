@@ -28,9 +28,11 @@ public class CapabilityAndEndpointTests
         var feature = CapabilityManifest.Build(config).Features["requests"];
         Assert.Equal(2, feature.Version);
         Assert.True(feature.Enabled);
+        Assert.Equal(new CapabilityFeature(CapabilityManifest.RequestsBrowseVersion, true), CapabilityManifest.Build(config).Features["requestsBrowse"]);
 
         config.RequestsEnabled = false;
         Assert.False(CapabilityManifest.Build(config).Features.ContainsKey("requests"));
+        Assert.False(CapabilityManifest.Build(config).Features.ContainsKey("requestsBrowse"));
     }
 
     [Fact]
@@ -47,6 +49,7 @@ public class CapabilityAndEndpointTests
         var features = CapabilityManifest.Build(config, new Dictionary<string, CapabilityFeature> { ["support"] = new(3, true) }).Features;
         Assert.Equal(new CapabilityFeature(1, true), features["support"]);
         Assert.Equal(new CapabilityFeature(1, true), features["requests"]);
+        Assert.False(features.ContainsKey("requestsBrowse"), "browse needs the plugin's own Requests routes");
         Assert.Equal(new CapabilityFeature(1, true), features["homeRows"]);
         Assert.Equal(new CapabilityFeature(CapabilityManifest.HomeSectionsVersion, true), features["homeSections"]);
         Assert.False(features.ContainsKey("unknown"));

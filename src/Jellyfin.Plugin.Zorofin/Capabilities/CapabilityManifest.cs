@@ -23,6 +23,12 @@ public sealed record CapabilityManifest(
     /// <summary>Requests through the Zorofin routes. Version 1 means the older Jellyfin Enhanced proxy.</summary>
     public const int RequestsVersion = 2;
 
+    /// <summary>
+    /// Requests browse tiles and sorted catalog pages (/Zorofin/Requests/browse and /catalog). Listed separately so
+    /// apps that only know "requests" version 2 keep working unchanged.
+    /// </summary>
+    public const int RequestsBrowseVersion = 1;
+
     /// <summary>Popular-this-week statistics.</summary>
     public const int PopularVersion = 1;
 
@@ -76,6 +82,7 @@ public sealed record CapabilityManifest(
         if (config.RequestsEnabled && ServiceEndpoint.TryCreate(config.SeerrUrl, config.SeerrApiKey, out _))
         {
             features["requests"] = new CapabilityFeature(RequestsVersion, true);
+            features["requestsBrowse"] = new CapabilityFeature(RequestsBrowseVersion, true);
         }
 
         if (config.PlayStatsEnabled)
@@ -129,6 +136,12 @@ public sealed record CapabilityManifest(
         foreach (var name in ParseLegacyFeatures(config.LegacyAppFeatures))
         {
             features[name] = new CapabilityFeature(1, true);
+        }
+
+        // Browse routes live beside the plugin's own Requests routes; apps pointed at the older proxy cannot use them.
+        if (features.TryGetValue("requests", out var requests) && requests.Version != RequestsVersion)
+        {
+            features.Remove("requestsBrowse");
         }
 
         // Read state lives in the plugin whichever service sends the notices, so it is listed whenever there

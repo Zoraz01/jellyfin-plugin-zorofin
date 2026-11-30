@@ -151,6 +151,7 @@ public static class HomeBuilder
         ("sports", "Your teams / starting soon", HomeRowPlacement.Personal),
         ("for-you", "Recommended for you", HomeRowPlacement.Personal),
         ("because-you-watched", "Because you watched", HomeRowPlacement.Personal),
+        ("ai-themes", "Picked for you", HomeRowPlacement.Personal),
         ("favorites", "Favorites", HomeRowPlacement.Library),
         ("recently-added-movies", "Recently Added Movies", HomeRowPlacement.Library),
         ("recently-added-shows", "Recently Added Shows", HomeRowPlacement.Library),
@@ -164,7 +165,7 @@ public static class HomeBuilder
     /// <param name="wanted">Row ids to build; others are skipped.</param>
     /// <param name="events">Operator's dated curated calendar.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Rows in catalog order. "because-you-watched" can appear up to twice, as because-you-watched-1 and -2.</returns>
+    /// <returns>Rows in catalog order. "because-you-watched" and "ai-themes" can each appear up to twice, as id-1 and id-2.</returns>
     public static async Task<IReadOnlyList<HomeRowResult>> BuildAsync(IHomeSource source, DateTime nowUtc, TimeZoneInfo zone, IReadOnlySet<string> wanted, IReadOnlyList<CuratedSeasons.CalendarEvent>? events, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -261,6 +262,19 @@ public static class HomeBuilder
                         {
                             n++;
                             rows.Add(Row(id + "-" + n, title + " " + seed.Name, placement, HomeRules.Similar(seed, source.SharingGenres(seed, 100))));
+                        }
+
+                        break;
+                    case "ai-themes":
+                        // Rows the companion's AI named itself; nothing is shown without them.
+                        var themed = 0;
+                        foreach (var theme in source.TastePicks?.Themes ?? Array.Empty<HomeThemeRow>())
+                        {
+                            if (themed < 2 && Picked(source, theme.ItemIds) is { Count: >= MinPicked } themeCards)
+                            {
+                                themed++;
+                                rows.Add(Row(id + "-" + themed, theme.Title, placement, themeCards));
+                            }
                         }
 
                         break;

@@ -21,11 +21,24 @@ public static class HomeFeeds
     /// <param name="snapshot">Built Home.</param>
     /// <param name="includeTaste">Whether this client accepts the taste row.</param>
     /// <returns>Feed JSON.</returns>
-    public static JsonObject AppRows(HomeSnapshot snapshot, bool includeTaste)
+    public static JsonObject AppRows(HomeSnapshot snapshot, bool includeTaste) => AppRows(snapshot, includeTaste, false);
+
+    /// <summary>The app feed with explicit opt-ins for the taste row and the AI theme rows (ai-themes-1 and -2).</summary>
+    /// <param name="snapshot">Built Home.</param>
+    /// <param name="includeTaste">Whether this client accepts the taste row.</param>
+    /// <param name="includeThemes">Whether this client accepts AI theme rows; older apps reject unknown row ids.</param>
+    /// <returns>Feed JSON.</returns>
+    public static JsonObject AppRows(HomeSnapshot snapshot, bool includeTaste, bool includeThemes)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var rows = new JsonArray();
-        foreach (var id in includeTaste ? HomeBuilder.AppRowIds.Concat(new[] { "for-you" }) : HomeBuilder.AppRowIds)
+        var ids = includeTaste ? HomeBuilder.AppRowIds.Concat(new[] { "for-you" }) : HomeBuilder.AppRowIds;
+        if (includeThemes)
+        {
+            ids = ids.Concat(new[] { "ai-themes-1", "ai-themes-2" });
+        }
+
+        foreach (var id in ids)
         {
             if (snapshot.Rows.FirstOrDefault(r => r.Id == id) is not { } row)
             {

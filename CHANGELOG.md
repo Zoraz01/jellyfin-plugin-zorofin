@@ -4,6 +4,17 @@ All notable changes to the Zorofin Jellyfin plugin. Versions follow semantic
 versioning: minor for new features, patch for fixes. Jellyfin needs four parts,
 so release `0.2.0` is `0.2.0.0` in the manifest, the DLL and the git tag.
 
+## 0.3.0 (December 1, 2026)
+
+
+- Overview tab: **Ask your AI assistant** copies a prompt with the server's
+  current Zorofin setup (what is connected, on, off or needs attention) for
+  Claude, Codex or another assistant. No secrets are included.
+- Requests: browse tiles for genres, studios and networks, with sorted catalog
+  pages behind each one.
+- Recommendations: AI picks can now come from unwatched titles already in your
+  library, and AI theme rows ("named" rows of related picks) show on Home.
+
 ## 0.2.0 (November 25, 2026)
 
 First public release, installable from the plugin repository manifest.

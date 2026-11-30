@@ -93,7 +93,16 @@ public sealed record HomeCard(Guid Id, HomeEntry Entry, string Subtitle, IReadOn
 /// <summary>Library picks the companion's recommendations module made for one viewer.</summary>
 /// <param name="ForYou">Item ids for "Recommended for you", best first.</param>
 /// <param name="Because">Up to two "Because you watched" rows.</param>
-public sealed record HomeTastePicks(IReadOnlyList<Guid> ForYou, IReadOnlyList<HomeTasteRow> Because);
+public sealed record HomeTastePicks(IReadOnlyList<Guid> ForYou, IReadOnlyList<HomeTasteRow> Because)
+{
+    /// <summary>Gets up to two rows the companion's AI named itself, made of unwatched titles on the server.</summary>
+    public IReadOnlyList<HomeThemeRow> Themes { get; init; } = Array.Empty<HomeThemeRow>();
+}
+
+/// <summary>One AI-named theme row from the companion.</summary>
+/// <param name="Title">Row title, such as "Slow-burn crime mysteries".</param>
+/// <param name="ItemIds">Item ids, best first.</param>
+public sealed record HomeThemeRow(string Title, IReadOnlyList<Guid> ItemIds);
 
 /// <summary>One "Because you watched" row from the companion.</summary>
 /// <param name="SeedId">The title the viewer watched.</param>

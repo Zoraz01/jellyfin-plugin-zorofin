@@ -16,6 +16,7 @@ public class RequestsService
 {
     private static readonly TimeSpan SettingsLifetime = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan DetailsLifetime = TimeSpan.FromHours(1);
+    private static readonly TimeSpan BrowseLifetime = TimeSpan.FromHours(12);
     private readonly UpstreamClient _upstream;
     private readonly SeerrUserDirectory _users;
     private readonly ConcurrentDictionary<string, (DateTimeOffset At, JsonNode? Value)> _cache = new(StringComparer.Ordinal);
@@ -116,6 +117,32 @@ public class RequestsService
     {
         var genres = await CachedAsync(seerr, Invariant($"api/v1/genres/{kind}"), DetailsLifetime, cancellationToken).ConfigureAwait(false);
         return genres is JsonArray ? RequestShaper.ShapeGenres(genres) : null;
+    }
+
+    /// <summary>
+    /// Gets the browse tiles: movie and show genres with a backdrop each, and the studio and network logo tiles.
+    /// Seerr builds genre backdrops with one TMDB call per genre, so all of this is kept for 12 hours and shared by
+    /// every viewer (none of it is personal). A part Seerr cannot answer falls back to names without artwork.
+    /// </summary>
+    /// <param name="seerr">Seerr endpoint.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Browse JSON.</returns>
+    public async Task<JsonObject> BrowseAsync(ServiceEndpoint seerr, CancellationToken cancellationToken)
+    {
+        var movieGenres = CachedAsync(seerr, "api/v1/discover/genreslider/movie", BrowseLifetime, cancellationToken);
+        var tvGenres = CachedAsync(seerr, "api/v1/discover/genreslider/tv", BrowseLifetime, cancellationToken);
+        var studios = Task.WhenAll(RequestBrowse.Studios.Select(c => CompanyAsync(seerr, "studio", c, cancellationToken)));
+        var networks = Task.WhenAll(RequestBrowse.Networks.Select(c => CompanyAsync(seerr, "network", c, cancellationToken)));
+        await Task.WhenAll(movieGenres, tvGenres, studios, networks).ConfigureAwait(false);
+        var movieList = await movieGenres.ConfigureAwait(false);
+        var tvList = await tvGenres.ConfigureAwait(false);
+        return new JsonObject
+        {
+            ["movieGenres"] = RequestShaper.ShapeGenreTiles(movieList ?? await CachedAsync(seerr, "api/v1/genres/movie", DetailsLifetime, cancellationToken).ConfigureAwait(false)),
+            ["tvGenres"] = RequestShaper.ShapeGenreTiles(tvList ?? await CachedAsync(seerr, "api/v1/genres/tv", DetailsLifetime, cancellationToken).ConfigureAwait(false)),
+            ["studios"] = new JsonArray((await studios.ConfigureAwait(false)).ToArray<JsonNode?>()),
+            ["networks"] = new JsonArray((await networks.ConfigureAwait(false)).ToArray<JsonNode?>()),
+        };
     }
 
     /// <summary>Gets one title's details as the viewer.</summary>
@@ -230,6 +257,12 @@ public class RequestsService
     }
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
+
+    private async Task<JsonObject> CompanyAsync(ServiceEndpoint seerr, string kind, BrowseCompany company, CancellationToken cancellationToken)
+    {
+        var details = await CachedAsync(seerr, Invariant($"api/v1/{kind}/{company.Id}"), BrowseLifetime, cancellationToken).ConfigureAwait(false);
+        return RequestShaper.ShapeCompany(details, company);
+    }
 
     private async Task<JsonNode?> CachedAsync(ServiceEndpoint seerr, string path, TimeSpan lifetime, CancellationToken cancellationToken)
     {

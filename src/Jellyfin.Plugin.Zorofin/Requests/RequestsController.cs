@@ -136,6 +136,40 @@ public class RequestsController : ControllerBase
             ? Task.FromResult<ActionResult>(BadRequest())
             : AsViewerAsync(async (seerr, _, ct) => await _service.GenresAsync(seerr, kind, ct).ConfigureAwait(false) is { } genres ? Json(genres) : StatusCode(StatusCodes.Status503ServiceUnavailable), cancellationToken);
 
+    /// <summary>Browse tiles: movie and show genres, studios and networks (capability "requestsBrowse").</summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Browse tiles.</returns>
+    [HttpGet("browse")]
+    public Task<ActionResult> Browse(CancellationToken cancellationToken) =>
+        AsViewerAsync((seerr, _, ct) => Wrap(_service.BrowseAsync(seerr, ct)), cancellationToken);
+
+    /// <summary>One browse page: movies or shows, optionally in one genre, studio (movies) or network (shows), sorted.</summary>
+    /// <param name="kind">movies or tv.</param>
+    /// <param name="sort">popular, newest or top.</param>
+    /// <param name="genre">TMDB genre id.</param>
+    /// <param name="studio">TMDB company id, movies only.</param>
+    /// <param name="network">TMDB network id, shows only.</param>
+    /// <param name="page">Page number.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Titles.</returns>
+    [HttpGet("catalog/{kind}")]
+    public Task<ActionResult> Catalog(
+        [FromRoute] string kind,
+        [FromQuery] string sort = "popular",
+        [FromQuery] int? genre = null,
+        [FromQuery] int? studio = null,
+        [FromQuery] int? network = null,
+        [FromQuery] int page = 1,
+        CancellationToken cancellationToken = default)
+    {
+        var path = page is < 1 or > 500 || genre is <= 0 || studio is <= 0 || network is <= 0
+            ? null
+            : RequestBrowse.CatalogPath(kind, sort, genre, studio, network, page, DateOnly.FromDateTime(DateTime.UtcNow));
+        return path is null
+            ? Task.FromResult<ActionResult>(BadRequest())
+            : AsViewerAsync(async (seerr, user, ct) => From(await _service.PageAsync(seerr, user, path, ct).ConfigureAwait(false)), cancellationToken);
+    }
+
     /// <summary>Titles like one movie or show.</summary>
     /// <param name="kind">movie or tv.</param>
     /// <param name="id">TMDB id.</param>

@@ -214,6 +214,50 @@ public static class RequestShaper
         }
     }
 
+    /// <summary>
+    /// Shapes browse genre tiles from Seerr's genre slider (or plain genre list): id, name and one backdrop path.
+    /// Genres are sorted by name; the backdrop is the first usable one Seerr lists.
+    /// </summary>
+    /// <param name="source">Seerr genre slider or genre JSON array.</param>
+    /// <returns>Genre tiles.</returns>
+    public static JsonArray ShapeGenreTiles(JsonNode? source) =>
+        new((source as JsonArray ?? new JsonArray()).OfType<JsonObject>()
+            .Where(g => Int(g["id"]) is > 0 && !string.IsNullOrWhiteSpace(Str(g["name"])))
+            .OrderBy(g => Str(g["name"]), StringComparer.OrdinalIgnoreCase)
+            .Select(g => (JsonNode?)new JsonObject
+            {
+                ["id"] = Int(g["id"]),
+                ["name"] = Str(g["name"]),
+                ["backdropPath"] = (g["backdrops"] as JsonArray)?.Select(Str).FirstOrDefault(IsImagePath),
+            })
+            .ToArray());
+
+    /// <summary>Shapes a studio or network tile from Seerr's details, falling back to the built-in name and logo.</summary>
+    /// <param name="source">Seerr studio or network JSON, or null when it could not be read.</param>
+    /// <param name="fallback">The built-in tile.</param>
+    /// <returns>The tile.</returns>
+    public static JsonObject ShapeCompany(JsonNode? source, BrowseCompany fallback)
+    {
+        ArgumentNullException.ThrowIfNull(fallback);
+        var same = Int(source?["id"]) == fallback.Id;
+        var name = same ? Str(source?["name"]) : null;
+        var logo = same ? Str(source?["logoPath"]) : null;
+        return new JsonObject
+        {
+            ["id"] = fallback.Id,
+            ["name"] = string.IsNullOrWhiteSpace(name) ? fallback.Name : name.Trim(),
+            ["logoPath"] = IsImagePath(logo) ? logo : (IsImagePath(fallback.LogoPath) ? fallback.LogoPath : null),
+        };
+    }
+
+    /// <summary>Whether a TMDB image path is a plain file name such as "/abc.png".</summary>
+    /// <param name="path">Image path.</param>
+    /// <returns>True when safe to put into a TMDB image URL.</returns>
+    public static bool IsImagePath(string? path) =>
+        path is { Length: >= 6 and <= 64 } && path[0] == '/'
+        && path.Skip(1).All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '.')
+        && (path.EndsWith(".jpg", StringComparison.Ordinal) || path.EndsWith(".png", StringComparison.Ordinal) || path.EndsWith(".svg", StringComparison.Ordinal) || path.EndsWith(".webp", StringComparison.Ordinal));
+
     /// <summary>Builds a TMDB poster URL from a Seerr poster path, accepting only plain file names.</summary>
     /// <param name="posterPath">Poster path such as "/abc.jpg".</param>
     /// <returns>The URL or null.</returns>

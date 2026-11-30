@@ -111,6 +111,18 @@ const tab = (page, id) => page.click(`.zf-tab[data-tab="${id}"]`);
     const overviewText = await page.textContent(explain);
     for (const name of ['TheTVDB', 'TheSportsDB', 'Open Subtitles', 'Intro Skipper']) assert.ok(overviewText.includes(name), name);
     assert.match(await page.getAttribute(explain + ' a', 'href'), /docs\/SETUP\.md$/);
+    // Ask your AI: the prompt carries the page's real state and no secrets.
+    assert.equal(await page.isVisible('[data-section="ai"] textarea'), false);
+    await page.click('[data-section="ai"] button');
+    const prompt = await page.inputValue('[data-section="ai"] textarea');
+    assert.match(prompt, /^Help me with Zorofin on my Jellyfin server\. Follow https:\/\/zorofin\.app\/ai-setup\.txt\n/);
+    assert.match(prompt, /- Companion: connected \(http:\/\/companion:9310\)/);
+    assert.match(prompt, /- Seerr: not set up/);
+    assert.match(prompt, /- Live TV: On/);
+    assert.match(prompt, /- For you: Needs attention \(Needs the Seerr API key\)/);
+    assert.match(prompt, /- Requests: Off/);
+    assert.match(prompt, /What I want: $/);
+    assert.ok(!prompt.includes('x'.repeat(40)), 'the companion secret is never in the prompt');
     if (shots) await page.screenshot({ path: path.join(shots, 'desktop-overview.png'), fullPage: true });
 
     // Connect: one Seerr for both, secrets never shown, only changed companion values sent.
@@ -195,7 +207,7 @@ const tab = (page, id) => page.click(`.zf-tab[data-tab="${id}"]`);
     assert.equal(await page.isHidden(home + ' .zf-fields'), true);
     await page.click(home + ' .zf-card-head .zf-switch input');
     assert.equal(await page.isVisible(home + ' .zf-fields'), true);
-    assert.equal(await page.locator(home + ' .zf-checkrow').count(), 13);
+    assert.equal(await page.locator(home + ' .zf-checkrow').count(), 14);
     assert.match(await page.textContent(home + ' .zf-field:has-text("Popular this week")'), /Most watched on this server/);
     await page.click(home + ' .zf-checkrow:has-text("Watch again") input');
     await page.click(home + ' .zf-checkrow:has-text("4K / HDR showcase") input');

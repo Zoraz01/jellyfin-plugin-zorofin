@@ -1,5 +1,7 @@
 # Zorofin plugin for Jellyfin
 
+![Zorofin Home rows on a TV, served by the plugin](https://zorofin.app/assets/screens/s1-shelves-tv.webp)
+
 Optional server features for Zorofin apps. Install it on a Jellyfin server, switch
 on the modules you want, and Zorofin apps signed in to that server pick them up
 automatically. Without it, Zorofin still works as a plain Jellyfin client.
@@ -9,7 +11,12 @@ installing the plugin and the optional companion, every Dashboard tab, how the
 two fit together, replacing other Jellyfin plugins, and troubleshooting. This
 README is the technical reference.
 
-Version **0.2.0** (first public release, November 2026; see
+**Using an AI assistant?** Point it at
+[zorofin.app/ai-setup.txt](https://zorofin.app/ai-setup.txt), a setup guide
+written for assistants. The one-line prompt is at
+[zorofin.app/ai-setup](https://zorofin.app/ai-setup).
+
+Version **0.3.0** (December 2026; see
 [CHANGELOG.md](CHANGELOG.md)). Install it from the plugin repository: in Jellyfin
 open Dashboard → Plugins → Repositories, add
 `https://raw.githubusercontent.com/Zoraz01/jellyfin-plugin-zorofin/main/manifest.json`,
@@ -149,7 +156,9 @@ access, parental limits and watch state:
 | Seasonal picks | personal | The same calendar as the apps: holidays, the season, then rotating moods. Matching collections first, then titles whose tags, text or genres fit. Titled after the theme, such as "Spooky season" |
 | Popular this week | personal | Popular this week's ranking. Needs Popular this week |
 | Your teams / starting soon | personal | The viewer's teams' games on now or starting within the hour, on a channel they can open. Viewers who follow no teams get the server's favorite teams from the companion's Sports module; with neither, the row is hidden |
-| Because you watched … | personal | Up to two rows: titles sharing the most genres with something the viewer finished |
+| Recommended for you | personal | With the companion's Recommendations module: its library picks (AI picks first when the operator turned AI on). Without it: titles like the viewer's recent likes |
+| Because you watched … | personal | Up to two rows: the companion's TMDB-based picks for a recent watch, else titles sharing the most genres with something the viewer finished |
+| AI theme rows | personal | Up to two rows the companion's AI named itself ("Slow-burn crime mysteries"), from unwatched titles on the server. Only with AI picks; a row needs four unwatched titles |
 | Favorites | library | Favorite movies and shows |
 | Recently added movies / shows | library | Newest movies; shows with the newest episodes |
 | Watch again | library | Movies and shows the viewer finished |
@@ -171,7 +180,9 @@ reduced to what cards show (no paths or media sources):
 
 `GET /Zorofin/Home/Rows[?fresh=true]` answers in the shape of the older
 `/support/home/rows` feed (schema 1, the seven app rows, empty and unavailable rows
-included). The manifest lists `homeRows` as **version 2** because version 1 means
+included). Clients opt in to more rows: `?taste=true` adds `for-you`, and
+`?themes=true` adds `ai-themes-1` and `ai-themes-2`, since older apps reject row
+ids they don't know. The manifest lists `homeRows` as **version 2** because version 1 means
 the `/support/home/rows` path. Updated clients negotiate that route explicitly;
 older apps continue to ignore v2 until updated. `homeSections` version 1 stays
 separate from this seven-row app contract.
@@ -423,7 +434,7 @@ The plugin is `src/Jellyfin.Plugin.Zorofin/bin/Release/net10.0/Jellyfin.Plugin.Z
 ## Install (manual, for testing)
 
 1. Stop Jellyfin.
-2. Copy the DLL to `<jellyfin config>/plugins/Zorofin_0.2.0.0/`.
+2. Copy the DLL to `<jellyfin config>/plugins/Zorofin_0.3.0.0/`.
 3. Start Jellyfin, then open **Zorofin** in the Dashboard sidebar (also under Dashboard → Plugins).
 4. To switch on Requests: import your Jellyfin users in Seerr, then enter the
    Seerr URL (as Jellyfin reaches it) and its API key.

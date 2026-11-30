@@ -403,6 +403,53 @@ public class HomeRowsTests
     }
 
     [Fact]
+    public async Task AiThemesBecomeTheirOwnRowsWithoutReasons()
+    {
+        var source = new FakeSource();
+        var picks = Enumerable.Range(0, 6).Select(i => Movie("Pick " + i)).ToList();
+        var watched = Movie("Already seen", played: true);
+        source.Known.AddRange(picks.Append(watched));
+        source.Picks = new HomeTastePicks(picks.Select(p => p.Id).ToArray(), Array.Empty<HomeTasteRow>())
+        {
+            Themes = new[]
+            {
+                new HomeThemeRow("Slow-burn crime mysteries", new[] { watched.Id }.Concat(picks.Skip(1).Select(p => p.Id)).ToArray()),
+                new HomeThemeRow("Too few once watched is gone", new[] { watched.Id, picks[0].Id, picks[1].Id, picks[2].Id }),
+            },
+        };
+        var rows = await HomeBuilder.BuildAsync(source, Now, TimeZoneInfo.Utc,
+            new HashSet<string> { "for-you", "ai-themes" }, null, CancellationToken.None);
+        Assert.Equal(new[] { "for-you", "ai-themes-1" }, rows.Select(r => r.Id));
+        Assert.All(rows.SelectMany(r => r.Cards), c => Assert.Equal(string.Empty, c.Subtitle));
+        Assert.Equal("Slow-burn crime mysteries", rows[1].Title);
+        Assert.Equal(picks.Skip(1).Select(p => p.Id), rows[1].Cards.Select(c => c.Id));
+
+        var items = rows.SelectMany(r => r.Cards).Select(c => c.Entry.Id).Distinct()
+            .ToDictionary(id => id, id => new JsonObject { ["Id"] = id.ToString("N"), ["Name"] = "x" });
+        var snapshot = new HomeSnapshot(Now, rows, items, Array.Empty<string>());
+        var older = HomeFeeds.AppRows(snapshot, true)["rows"]!.AsArray().Select(r => r!["id"]!.GetValue<string>());
+        Assert.DoesNotContain("ai-themes-1", older);
+        var updated = HomeFeeds.AppRows(snapshot, true, true)["rows"]!.AsArray().Select(r => r!["id"]!.GetValue<string>());
+        Assert.Contains("ai-themes-1", updated);
+        Assert.Contains(HomeFeeds.Sections(snapshot)["sections"]!.AsArray(), s => s!["id"]!.GetValue<string>() == "ai-themes-1");
+    }
+
+    [Fact]
+    public void CompanionThemesAreBounded()
+    {
+        var a = Guid.NewGuid();
+        var tooLong = new string('x', 141);
+        var body = JsonNode.Parse($$"""
+            {"schemaVersion":1,"forYou":[],"because":[],
+             "reasons":{"{{a:N}}":"  Fits your crime streak ","nope":"x","{{Guid.NewGuid():N}}":"{{tooLong}}","{{Guid.NewGuid():N}}":5},
+             "themes":[{"title":"Quiet dramas","itemIds":["{{a:N}}"]},{"title":"","itemIds":["{{a:N}}"]},
+                       {"title":"No items","itemIds":[]},{"title":"Second","itemIds":["{{a:N}}"]},{"title":"Third","itemIds":["{{a:N}}"]}]}
+            """);
+        var picks = HomeRowsService.ParsePicks(body)!;
+        Assert.Equal(new[] { "Quiet dramas", "Second" }, picks.Themes.Select(t => t.Title));
+    }
+
+    [Fact]
     public void CompanionPicksAreBoundedAndIgnoreMalformedValues()
     {
         var a = Guid.NewGuid();

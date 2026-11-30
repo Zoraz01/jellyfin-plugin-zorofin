@@ -6,6 +6,11 @@ setting in the Dashboard means, and how to replace other Jellyfin plugins with
 them. Viewers don't need any of this: they sign in to your server from a
 Zorofin app or the web, and the features you turn on show up by themselves.
 
+**Using an AI assistant?** Give it this line:
+`Set up Zorofin on my Jellyfin server. Follow https://zorofin.app/ai-setup.txt`.
+That guide tells it how to detect what is already installed and what to do
+next.
+
 Contents:
 
 1. [What you get](#what-you-get)
@@ -37,7 +42,7 @@ need it.
 
 ## Do I need the companion?
 
-Zorofin is in early release (0.1). The **Today** column says where each
+Zorofin is in early release (0.2). The **Today** column says where each
 feature works now. "Apps" means the current Zorofin apps (1.3 and later); older
 versions need an update from their app store. "Coming" means the server side is
 built and the screen that uses it is still being finished.
@@ -92,31 +97,21 @@ else in this guide does.
 
 ## Install the plugin
 
-The plugin is not in a plugin repository yet, so it is installed by hand.
+The plugin installs from its own plugin repository, like any other Jellyfin
+plugin.
 
-1. **Get the plugin.** Until the first release is published on the plugin's
-   GitHub Releases page, build it with the .NET 10 SDK:
+1. In Jellyfin, open Dashboard → Plugins → **Repositories** and add this
+   address:
 
-   ```sh
-   dotnet build src/Jellyfin.Plugin.Zorofin -c Release
-   # → src/Jellyfin.Plugin.Zorofin/bin/Release/net10.0/Jellyfin.Plugin.Zorofin.dll
+   ```
+   https://raw.githubusercontent.com/Zoraz01/jellyfin-plugin-zorofin/main/manifest.json
    ```
 
-2. **Stop Jellyfin.**
-3. **Copy the DLL** into a new folder named `Zorofin_0.1.0.0` inside Jellyfin's
-   `plugins` folder:
-
-   | How Jellyfin is installed | Plugins folder |
-   | --- | --- |
-   | Docker (official or linuxserver image) | `/config/plugins` inside the container, which is the config folder you mounted |
-   | Debian or Ubuntu package | `/var/lib/jellyfin/plugins` |
-   | Windows | `%ProgramData%\Jellyfin\Server\plugins` (tray install) or `%LocalAppData%\jellyfin\plugins` |
-   | macOS app | `~/Library/Application Support/jellyfin/plugins` |
-
-   On Linux, make sure the folder and DLL belong to the user Jellyfin runs as.
-
-4. **Start Jellyfin.** A **Zorofin** entry appears in the Dashboard sidebar
+2. Open the **Catalog**, find **Zorofin** and install it.
+3. **Restart Jellyfin.** A **Zorofin** entry appears in the Dashboard sidebar
    (also under Dashboard → Plugins), next to **Zorofin activity**.
+
+Updates arrive the same way, through Jellyfin's plugin page.
 
 Everything is off after installing. Open **Zorofin** and work through the tabs
 from left to right. The **Overview** tab always shows what is on, what needs
@@ -497,9 +492,11 @@ stay in Jellyfin's configuration folder.
 Skipper. They are prerequisites, not things Zorofin replaces (see
 [Before you start](#before-you-start)).
 
-**Not covered yet.** Media Bar's trailers and some Jellyfin Enhanced extras
-(for example its calendar, downloads page, pause screen and ratings). Keep
-those for now if you rely on them.
+**Calendar and Downloads.** With Radarr or Sonarr connected, the Extras tab
+has a Calendar page and Downloads in the Requests hub for the web client.
+
+**Not covered yet.** Some Jellyfin Enhanced extras, for example its pause
+screen. Keep it for now if you rely on them.
 
 ## Update, back up, remove
 
@@ -520,7 +517,7 @@ those for now if you rely on them.
 
 | What you see | What to check |
 | --- | --- |
-| No **Zorofin** entry in the Dashboard | The DLL is in its own `Zorofin_0.1.0.0` folder inside `plugins`, Jellyfin was restarted, and Dashboard → Plugins lists Zorofin as Active. Jellyfin's log says why a plugin failed to load |
+| No **Zorofin** entry in the Dashboard | Zorofin was installed from the Catalog, Jellyfin was restarted, and Dashboard → Plugins lists Zorofin as Active. Jellyfin's log says why a plugin failed to load |
 | Connect says **Not reachable** | The address is how Jellyfin reaches the companion (container name on the same Docker network, or `localhost:9310` with `compose.host-jellyfin.yaml`). The secret matches `secrets/bridge-secret` exactly. `docker compose logs zorofin-companion` shows a stopped or misconfigured companion |
 | The companion keeps restarting (exit code 78) | A core setting is wrong: the bridge secret is missing or shorter than 32 characters, the port is taken, or `ZOROFIN_MODULES` names an unknown module |
 | A tab says **Needs attention** | Open it: the card says what is missing. A module whose settings are incomplete stays off until they are fixed |

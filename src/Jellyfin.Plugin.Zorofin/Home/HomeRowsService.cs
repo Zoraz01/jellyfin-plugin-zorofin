@@ -210,7 +210,7 @@ public class HomeRowsService
     private async Task<(IReadOnlyList<Guid> Liked, HomeTastePicks? Picks)> ReadTasteAsync(User user, PluginConfiguration config)
     {
         var wanted = WantedRows(config);
-        if ((!wanted.Contains("for-you") && !wanted.Contains("because-you-watched")) || CompanionClient.Endpoint(config) is not { } endpoint)
+        if ((!wanted.Contains("for-you") && !wanted.Contains("because-you-watched") && !wanted.Contains("ai-themes")) || CompanionClient.Endpoint(config) is not { } endpoint)
         {
             return (Array.Empty<Guid>(), null);
         }
@@ -262,7 +262,16 @@ public class HomeRowsService
             .Select(row => new HomeTasteRow(row.Seed, row.Name, row.Items))
             .ToArray();
         var forYou = Ids(data["forYou"]);
-        return forYou.Count == 0 && because.Length == 0 ? null : new HomeTastePicks(forYou, because);
+        var themes = (data["themes"] as JsonArray ?? new JsonArray())
+            .OfType<JsonObject>()
+            .Select(row => (Title: (row["title"]?.ToString() ?? string.Empty).Trim(), Items: Ids(row["itemIds"])))
+            .Where(row => row.Title.Length is > 0 and <= 60 && row.Items.Count > 0)
+            .Take(2)
+            .Select(row => new HomeThemeRow(row.Title, row.Items))
+            .ToArray();
+        return forYou.Count == 0 && because.Length == 0 && themes.Length == 0
+            ? null
+            : new HomeTastePicks(forYou, because) { Themes = themes };
     }
 
     internal static IReadOnlyList<Guid> ParseLiked(JsonNode? body) => body is JsonObject data && data["likedItemIds"] is JsonArray ids

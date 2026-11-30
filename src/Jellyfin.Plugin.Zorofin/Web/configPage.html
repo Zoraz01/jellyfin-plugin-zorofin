@@ -105,6 +105,7 @@
             #ZorofinConfigPage .zf-ticket.closed { opacity: .7; }
             #ZorofinConfigPage .zf-ticket-text, #ZorofinConfigPage .zf-ticket-reply { white-space: pre-wrap; margin: 8px 0; }
             #ZorofinConfigPage .zf-ticket-reply { color: var(--zf-muted); border-left: 3px solid var(--zf-faint); padding-left: 10px; }
+            #ZorofinConfigPage .zf-prompt { width: 100%; box-sizing: border-box; margin-top: 14px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: var(--zf-bg); color: var(--zf-text); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
             #ZorofinConfigPage .zf-ticket textarea { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: var(--zf-bg); color: var(--zf-text); font: inherit; font-size: 15px; resize: vertical; }
             #ZorofinConfigPage .zf-chip { font-size: 13px; font-weight: 600; color: var(--zf-faint); white-space: nowrap; }
             #ZorofinConfigPage .zf-chip.ok { color: var(--zf-green); }
@@ -210,6 +211,7 @@
                 // Optional "How this works" notes under each tab's intro, closed by default.
                 // Plain text only; a line starting with "- " is a list item, "**x** rest" bolds x.
                 var GUIDE_URL = 'https://github.com/Zoraz01/jellyfin-plugin-zorofin/blob/main/docs/SETUP.md';
+                var AI_GUIDE_URL = 'https://zorofin.app/ai-setup.txt';
                 var EXPLAIN = {
                     overview: { title: 'How Zorofin fits together', lines: [
                         'Zorofin has two parts. This plugin runs inside Jellyfin. The companion is a small, optional Docker container next to it. Apps only ever talk to Jellyfin, and only show what you turn on here.',
@@ -686,6 +688,48 @@
                     });
                     panel.appendChild(list);
                     prerequisitesCard(panel);
+                    aiCard(panel, steps);
+                }
+
+                // A prompt for the owner's AI assistant that carries this server's current
+                // state, so the assistant starts from what is really set up. No secrets go in.
+                function aiPrompt(steps) {
+                    var p = state.plugin, lines = [];
+                    lines.push('Help me with Zorofin on my Jellyfin server. Follow ' + AI_GUIDE_URL);
+                    lines.push('');
+                    lines.push('Current state, copied from the Zorofin page in my Jellyfin Dashboard:');
+                    lines.push('- Zorofin plugin: installed');
+                    lines.push('- Companion: ' + (state.link === 'ok' ? 'connected' : state.link === 'unreachable' ? 'address saved but not reachable' : 'not added') + (p.CompanionUrl ? ' (' + p.CompanionUrl + ')' : ''));
+                    lines.push('- Seerr: ' + (seerrReady() ? 'connected' : 'not set up'));
+                    steps.forEach(function (s) {
+                        if (s.id === 'connect') return;
+                        var st = status(s), mod = s.section ? section(s.section) : null;
+                        lines.push('- ' + s.title + ': ' + st.text + (mod && mod.enabled && mod.error ? ' (' + mod.error + ')' : ''));
+                    });
+                    var missing = (state.prerequisites || []).filter(function (pl) { return pl.state !== 'ok'; }).map(function (pl) { return pl.name; });
+                    if (state.prerequisites) lines.push('- Plugins Zorofin builds on: ' + (missing.length ? 'missing ' + missing.join(', ') : 'all installed'));
+                    lines.push('');
+                    lines.push('What I want: ');
+                    return lines.join('\n');
+                }
+                function aiCard(panel, steps) {
+                    var copy = el('button', 'zf-btn small', 'Copy prompt'); copy.type = 'button';
+                    var box = card('Ask your AI assistant', 'Copies a prompt with this server\'s current Zorofin setup, for Claude, Codex or another assistant. Add what you want at the end.', copy);
+                    box.dataset.section = 'ai';
+                    var text = el('textarea', 'zf-prompt'); text.readOnly = true; text.hidden = true; text.rows = 12;
+                    text.setAttribute('aria-label', 'Prompt for your AI assistant');
+                    box.appendChild(text);
+                    copy.addEventListener('click', function () {
+                        text.value = aiPrompt(steps);
+                        text.hidden = false;
+                        text.select();
+                        var done = function () { copy.textContent = 'Copied'; setTimeout(function () { copy.textContent = 'Copy prompt'; }, 1600); };
+                        // Jellyfin is often opened over plain http on a home network, where the
+                        // clipboard API is not available; the selected text can still be copied.
+                        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text.value).then(done, function () {});
+                        else { try { if (document.execCommand('copy')) done(); } catch (_) {} }
+                    });
+                    panel.appendChild(box);
                 }
 
                 // The plugins Zorofin builds on. Checked live, so a missing one shows here.
@@ -696,6 +740,7 @@
                     box.appendChild(list);
                     panel.appendChild(box);
                     request('GET', 'Zorofin/Extras/Prerequisites').then(function (r) {
+                        state.prerequisites = r.plugins || null;
                         (r.plugins || []).forEach(function (pl) {
                             var row = el('div', 'zf-steprow'), text = el('div');
                             row.dataset.plugin = pl.name;
@@ -954,6 +999,7 @@
                     { id: 'popular', label: 'Popular this week', help: 'Most watched on this server.', needs: 'popular' },
                     { id: 'sports', label: 'Your teams / starting soon', help: 'Sports in the Live TV guide; viewers pick teams from their account menu.' },
                     { id: 'because-you-watched', label: 'Because you watched', help: 'Up to two rows like titles they finished.' },
+                    { id: 'ai-themes', label: 'AI theme rows', help: 'Up to two rows the AI names from unwatched titles on the server. Needs AI picks in the companion.' },
                     { id: 'favorites', label: 'Favorites', help: 'Movies and shows they marked as favorites.' },
                     { id: 'recently-added-movies', label: 'Recently added movies' },
                     { id: 'recently-added-shows', label: 'Recently added shows' },
